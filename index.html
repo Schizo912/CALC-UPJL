@@ -240,12 +240,12 @@
 
         <div class="input-group">
           <label for="hargaDasar">Tarif per Satuan (Rp):</label>
-          <input type="text" id="hargaDasar" placeholder="Masukkan harga dasar/Bruto/Transaksi" oninput="formatHarga(this)" required />
+          <input type="text" id="hargaDasar" placeholder="Masukkan harga dasar/Bruto/Transaksi" inputmode="decimal" oninput="hapusHasil()" onchange="rapikanAngka(this)" required />
         </div>
 
         <div class="input-group">
           <label for="jumlah">Volume:</label>
-          <input type="number" id="jumlah" placeholder="Masukkan jumlah" min="1" required />
+          <input type="text" inputmode="decimal" id="jumlah" placeholder="Masukkan jumlah" oninput="hapusHasil()" onchange="rapikanAngka(this)" required />
         </div>
 
         <div class="button-row">
@@ -338,6 +338,7 @@
       updateSatuan();
     }
     function updateSatuan() {
+      hapusHasil();
       var usaha = document.getElementById("usaha").value;
       var subUsaha = document.getElementById("subUsaha").value;
       var data = upjlData[usaha] || {};
@@ -345,31 +346,42 @@
       if (data[subUsaha]) satuan = data[subUsaha][0];
       document.getElementById("satuan").value = satuan;
     }
-    function formatHarga(input) {
-      var value = input.value.replace(/[^0-9]/g, '');
-      var formattedValue = value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-      input.value = formattedValue;
+    // Menerima 1500,5 / 1500.5 / 1.500,50 / 1,500.50. Satu pemisah diikuti tepat 3 angka = ribuan.
+    function bacaAngka(teks) {
+      var s = String(teks).replace(/[^0-9.,]/g, "");
+      var akhir = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+      var campur = s.includes(".") && s.includes(",");
+      var ribuan = !campur && /^([1-9]\d{0,2}[.,]\d{3}|\d+([.,]\d{3}){2,})$/.test(s);
+      if (akhir < 0 || ribuan) return parseFloat(s.replace(/[.,]/g, "")) || 0;
+      return parseFloat(s.slice(0, akhir).replace(/[.,]/g, "") + "." + s.slice(akhir + 1)) || 0;
+    }
+    function rapikanAngka(input) {
+      if (!input.value.trim()) return;
+      var s = bacaAngka(input.value).toLocaleString("id-ID", { maximumFractionDigits: 6 });
+      input.value = /^[1-9]\d{0,2},\d{3}$/.test(s) ? s + "0" : s; // 12,345 jangan terbaca ribuan lagi
+    }
+    function hapusHasil() {
+      document.getElementById("hasil").innerText = "Total PNBP: -";
     }
     function clearResults() {
-      document.getElementById("hasil").innerText = "Total UPJL: -";
+      hapusHasil();
       document.getElementById("usaha").value = "";
-      document.getElementById("subUsaha").value = "";
-      document.getElementById("satuan").value = "";
+      populateSubUsahaDropdown(); // kosongkan pelaku usaha dan satuan
       document.getElementById("hargaDasar").value = "";
       document.getElementById("jumlah").value = "";
     }
     function calculateTotal() {
       var usaha = document.getElementById("usaha").value;
       var subUsaha = document.getElementById("subUsaha").value;
-      var hargaDasar = parseFloat(document.getElementById("hargaDasar").value.replace(/[^0-9]/g, '')) || 0;
-      var jumlah = parseFloat(document.getElementById("jumlah").value) || 0;
+      var hargaDasar = bacaAngka(document.getElementById("hargaDasar").value);
+      var jumlah = bacaAngka(document.getElementById("jumlah").value);
       if (!usaha || !subUsaha || !hargaDasar || !jumlah) {
-        document.getElementById("hasil").innerText = "Total UPJL: -";
+        document.getElementById("hasil").innerText = "Pilih usaha dan pelaku, lalu isi tarif dan volume lebih dari 0.";
         return;
       }
       var persentase = upjlData[usaha][subUsaha][1];
       var total = hargaDasar * jumlah * persentase;
-      document.getElementById("hasil").innerHTML = `Total PNBP: Rp ${total.toLocaleString('id-ID')}`;
+      document.getElementById("hasil").innerHTML = `Total PNBP: Rp ${total.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
     }
     document.addEventListener("DOMContentLoaded", populateUpjlDropdown);
   </script>
